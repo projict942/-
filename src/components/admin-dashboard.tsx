@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ImagePlus, PackagePlus, Pencil, Trash2, X } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { formatPrice } from "@/lib/products";
+
+type AdminProduct = { id: string; name: string; slug: string; description: string; price: number; stock: number; images: string[]; sizes: string[]; colors: string[]; category_id: string | null; is_featured: boolean };
+type AdminOrder = { id: string; status: string; total: number; created_at: string };
+
+export function AdminDashboard() {
+  const [tab, setTab] = useState<"products" | "orders">("products");
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
+  const supabase = createSupabaseBrowserClient();
+
+  useEffect(() => {
+    if (!supabase) return;
+    Promise.all([
+      supabase.from("products").select("id, name, slug, description, price, stock, images, sizes, colors, category_id, is_featured").order("created_at", { ascending: false }),
+      supabase.from("orders").select("id, status, total, created_at").order("created_at", { ascending: false }).limit(50),
+    ]).then(([productResult, orderResult]) => {
+      if (productResult.data) setProducts(productResult.data as AdminProduct[]);
+      if (orderResult.data) setOrders(orderResult.data as AdminOrder[]);
+      setLoading(false);
+    });
+  }, [supabase]);
+
+  const createProduct = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+    const formElement = event.currentTarget;
+    setSaving(true);
+    setMessage("");
+    const form = new FormData(formElement);
+    const name = String(form.get("name") ?? "").trim();
+    const slug = String(form.get("slug") ?? "").trim();
+    const category = String(form.get("category") ?? "");
+    const price = Number(form.get("price"));
+    const stock = Number(form.get("stock"));
+    const sizes = String(form.get("sizes") ?? "").split(",").map((size) => size.trim()).filter(Boolean);
+    const colors = String(form.get("colors") ?? "").split(",").map((color) => color.trim()).filter(Boolean);
+    const image = form.get("image");
+    let imageUrl = String(form.get("image_url") ?? "").trim() || editingProduct?.images[0] || "";
+
+    if (image instanceof File && image.size > 0) {
+      const extension = image.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("product-images").upload(path, image, { contentType: image.type, upsert: false });
+      if (uploadError) { setMessage("تعذّر رفع الصورة. تحققي من سياسات Storage."); setSaving(false); return; }
+      imageUrl = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+    }
+
+    const categoryIds: Record<string, string> = { women: "20000000-0000-4000-8000-000000000001", men: "20000000-0000-4000-8000-000000000002", accessories: "20000000-0000-4000-8000-000000000003" };
+    const values = { slug, name, description: String(form.get("description") ?? ""), price, stock, sizes, colors, images: imageUrl ? [imageUrl] : [], category_id: categoryIds[category], is_featured: form.get("featured") === "on" };
+    const query = editingProduct
+      ? supabase.from("products").update(values).eq("id", editingProduct.id)
+      : supabase.from("products").insert(values);
+    const { data, error } = await query.select("id, name, slug, description, price, stock, images, sizes, colors, category_id, is_featured").single();
+    if (error) setMessage("لم يُحفظ المنتج. تحققي من الحقول ومن أن slug غير مستخدم.");
+    else {
+      setMessage(editingProduct ? "تم تحديث المنتج." : "تمت إضافة المنتج.");
+      setProducts((current) => editingProduct ? current.map((product) => product.id === editingProduct.id ? data as AdminProduct : product) : [data as AdminProduct, ...current]);
+      setEditingProduct(null);
+      formElement.reset();
+    }
+    setSaving(false);
+  };
+
+  const deleteProduct = async (productId: string) => {
+    if (!supabase || !window.confirm("هل تريدين حذف هذا المنتج؟")) return;
+    const { error } = await supabase.from("products").delete().eq("id", productId);
+    if (error) setMessage("تعذّر حذف المنتج.");
+    else setProducts((current) => current.filter((product) => product.id !== productId));
+  };
+
+  const updateOrder = async (orderId: string, status: string) => {
+    if (!supabase) return;
+    const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
+    if (error) setMessage("تعذّر تحديث حالة الطلب.");
+    else setOrders((current) => current.map((order) => order.id === orderId ? { ...order, status } : order));
+  };
+
+  return (
+    <main className="admin-page section-wrap">
+      <div className="admin-heading"><div><span className="eyebrow">مساحة فريق مَدى</span><h1>لوحة الإدارة</h1></div><span className="admin-live"><i /> متصل</span></div>
+      <div className="admin-stats"><div><span>المنتجات</span><strong>{products.length}</strong></div><div><span>الطلبات</span><strong>{orders.length}</strong></div><div><span>بانتظار التأكيد</span><strong>{orders.filter((order) => order.status === "pending").length}</strong></div></div>
+      <div className="admin-tabs" role="tablist"><button role="tab" aria-selected={tab === "products"} className={tab === "products" ? "admin-tab-active" : ""} onClick={() => setTab("products")} type="button">المنتجات</button><button role="tab" aria-selected={tab === "orders"} className={tab === "orders" ? "admin-tab-active" : ""} onClick={() => setTab("orders")} type="button">الطلبات</button></div>
+      {message && <p className="form-message" role="status">{message}</p>}
+      {tab === "products" ? <div className="admin-content"><section className="admin-table-wrap"><h2>الكتالوج <span>{products.length}</span></h2>{loading ? <p>جارٍ تحميل المنتجات…</p> : products.map((product) => <article className="admin-product-row" key={product.id}><div><strong>{product.name}</strong><span>/{product.slug}</span></div><span>{formatPrice(Number(product.price))}</span><span>{product.stock} متاح</span><button type="button" onClick={() => setEditingProduct(product)} aria-label={`تعديل ${product.name}`}><Pencil size={15} /></button><button type="button" onClick={() => deleteProduct(product.id)} aria-label={`حذف ${product.name}`}><Trash2 size={16} /></button></article>)}</section>
+        <form className="admin-product-form" key={editingProduct?.id ?? "new-product"} onSubmit={createProduct}><div className="admin-form-title">{editingProduct ? <Pencil size={17} /> : <PackagePlus size={17} />}<h2>{editingProduct ? "تعديل المنتج" : "إضافة منتج"}</h2>{editingProduct && <button type="button" onClick={() => setEditingProduct(null)} aria-label="إلغاء التعديل"><X size={15} /></button>}</div><label>اسم المنتج<input name="name" defaultValue={editingProduct?.name} required /></label><label>الرابط المختصر<input name="slug" pattern="[a-z0-9-]+" defaultValue={editingProduct?.slug} required /></label><label>الوصف<textarea name="description" rows={2} defaultValue={editingProduct?.description} /></label><div className="admin-form-pair"><label>السعر<input name="price" type="number" min="0" defaultValue={editingProduct?.price} required /></label><label>المخزون<input name="stock" type="number" min="0" defaultValue={editingProduct?.stock} required /></label></div><label>الفئة<select name="category" defaultValue={editingProduct?.category_id === "20000000-0000-4000-8000-000000000002" ? "men" : editingProduct?.category_id === "20000000-0000-4000-8000-000000000003" ? "accessories" : "women"}><option value="women">نساء</option><option value="men">رجال</option><option value="accessories">إكسسوارات</option></select></label><label>المقاسات <span>افصلي بينها بفاصلة</span><input name="sizes" defaultValue={editingProduct?.sizes.join(", ") ?? "S, M, L"} required /></label><label>الألوان<input name="colors" defaultValue={editingProduct?.colors.join(", ") ?? "أسود"} required /></label><label>رابط الصورة<input name="image_url" type="url" defaultValue={editingProduct?.images[0]} placeholder="https://…" /></label><label className="image-upload"><ImagePlus size={16} /><span>أو ارفعي صورة إلى Supabase Storage</span><input name="image" type="file" accept="image/*" /></label><label className="admin-checkbox"><input name="featured" type="checkbox" defaultChecked={editingProduct?.is_featured} /> منتج مميز</label><button className="button button-dark" disabled={saving}>{saving ? "جارٍ الحفظ…" : editingProduct ? "حفظ التعديلات" : "حفظ المنتج"}</button></form></div> : <section className="admin-table-wrap admin-orders"><h2>الطلبات <span>{orders.length}</span></h2>{loading ? <p>جارٍ تحميل الطلبات…</p> : orders.map((order) => <article className="admin-order-row" key={order.id}><strong>#{order.id.slice(0, 8).toUpperCase()}</strong><span>{new Date(order.created_at).toLocaleDateString("ar-EG")}</span><strong>{formatPrice(Number(order.total))}</strong><select aria-label={`حالة الطلب ${order.id}`} value={order.status} onChange={(event) => updateOrder(order.id, event.target.value)}><option value="pending">بانتظار التأكيد</option><option value="confirmed">تم التأكيد</option><option value="shipped">في الطريق</option><option value="delivered">تم التوصيل</option><option value="cancelled">ملغي</option></select></article>)}</section>}
+    </main>
+  );
+}
