@@ -104,13 +104,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .site-footer { background: var(--paper); }
 .footer-main { position: relative; min-height: 235px; display: grid; grid-template-columns: 1.7fr 1fr 1fr auto; gap: 25px; align-items: start; padding-block: 57px 42px; }
 .footer-wordmark { display: inline-block; font-size: 31px; }
-.footer-brand p { margin-top: 18px; color: var(--muted); font-size: 11px; line-height: 1.9; }
+.footer-brand { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.footer-brand p { margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.9; }
 .footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 13px; font-size: 10px; }
 .footer-column > span { margin-bottom: 5px; color: var(--muted); }
 .back-to-top { width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; transition: color .2s, background .2s; }
 .back-to-top:hover { color: white; background: var(--ink); }
 .footer-bottom { min-height: 55px; display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }
-.footer-bottom > div { display: flex; gap: 18px; }
+.footer-bottom-brand-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.footer-dev-link { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: -.02em; }
+.footer-dev-link:hover { color: var(--clay); }
+.footer-bottom-links { display: flex; align-items: center; gap: 18px; }
+.footer-bottom-links a:hover { color: var(--clay); }
 .shop-page { padding-block: 56px 100px; }
 .shop-intro { padding-block: 22px 37px; }
 .shop-intro h1 { margin: 9px 0 7px; font-size: clamp(34px, 4vw, 51px); font-weight: 400; }

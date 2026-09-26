@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpLeft } from "lucide-react";
+import AnimatedLogo from "@/components/animated-logo";
 import { MotionReveal } from "@/components/motion-reveal";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { ProductCard } from "@/components/product-card";
@@ -95,12 +96,25 @@ export default async function Home() {
 
       <footer className="site-footer">
         <div className="footer-main section-wrap">
-          <div className="footer-brand"><Link className="wordmark footer-wordmark" href="/">مَدى<span>®</span></Link><p>اختيارات أقل.<br />حياة أكثر.</p></div>
+          <div className="footer-brand">
+            <Link className="wordmark footer-wordmark" href="/">مَدى<span>®</span></Link>
+            <p>اختيارات أقل.<br />حياة أكثر.</p>
+          </div>
           <div className="footer-column"><span>تسوّقي</span><Link href="/shop">كل المنتجات</Link><Link href="/shop?category=نساء">نساء</Link><Link href="/shop?category=رجال">رجال</Link></div>
           <div className="footer-column"><span>مَدى</span><Link href="/account">حسابي</Link><Link href="/cart">حقيبة التسوق</Link><a href="mailto:hello@mada-studio.com">تواصلي معنا</a></div>
           <a className="back-to-top" href="#top" aria-label="العودة إلى الأعلى"><ArrowUpLeft size={19} /></a>
         </div>
-        <div className="footer-bottom section-wrap"><span>© ٢٠٢٦ مَدى. صُنع بعناية في القاهرة.</span><div><a href="#privacy">الخصوصية</a><a href="#instagram">إنستغرام</a></div><span>جنيه مصري · EGP</span></div>
+        <div className="footer-bottom section-wrap">
+          <div className="footer-bottom-brand-wrap">
+            <a className="footer-dev-link" href="https://esslam.dev" target="_blank" rel="noreferrer" aria-label="زيارة موقع Esslam.dev">
+              <AnimatedLogo />
+              <span>Esslam.dev</span>
+            </a>
+            <span>© ٢٠٢٦ مَدى. صُنع بعناية في القاهرة.</span>
+          </div>
+          <div className="footer-bottom-links"><a href="#privacy">الخصوصية</a><a href="#instagram">إنستغرام</a></div>
+          <span>جنيه مصري · EGP</span>
+        </div>
       </footer>
     </main>
   );
